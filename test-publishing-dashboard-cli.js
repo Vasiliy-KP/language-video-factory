@@ -1,4 +1,4 @@
-
+import process from "node:process";
 import assert from "node:assert/strict";
 
 import {
@@ -74,18 +74,50 @@ async function runTests() {
         },
     };
 
-    // 3. Запускаємо CLI з mock генератором.
+    let serverStartCount = 0;
+    let serverStartOptions = null;
+
+    const serverService = {
+        async start(options) {
+            serverStartCount += 1;
+            serverStartOptions = options;
+
+            return {
+                url: "http://127.0.0.1:43123/",
+                host: "127.0.0.1",
+                port: 43123,
+                async close() { },
+            };
+        },
+    };
+
+    // Спочатку запускаємо команду і створюємо commandResult.
     const commandResult =
         await runPublishingDashboardCommand({
             args: [],
             dashboardService,
+            serverService,
             logger,
         });
 
+    // Лише після цього перевіряємо результат.
     assert.equal(commandResult, result);
     assert.equal(generateCount, 1);
 
+    assert.equal(serverStartCount, 1);
+
+    assert.equal(
+        serverStartOptions.dashboardPath,
+        result.outputPath
+    );
+
+    assert.equal(
+        serverStartOptions.projectRoot,
+        process.cwd()
+    );
+
     console.log("✅ Dashboard service is called once");
+    console.log("✅ Local dashboard server is started");
 
     // 4. Перевіряємо вивід команди.
     const text = output.join("\n");
@@ -103,7 +135,11 @@ async function runTests() {
         "1 / 3 published",
         "YouTube duplicates: 1",
         "Open the dashboard in your browser",
+        "http://127.0.0.1:43123/",
+        "Static read-only HTML",
+        "available on this computer only",
         "No videos were uploaded",
+        "Ctrl+C",
     ]) {
         assert.ok(
             text.includes(expected),

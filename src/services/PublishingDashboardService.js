@@ -393,6 +393,163 @@ function createDashboardHtml(report) {
             font-size: 11px;
         }
 
+                .platform-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 13px;
+        }
+
+        .action-button {
+            min-height: 34px;
+            padding: 7px 11px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--surface-light);
+            color: #e5e7eb;
+            font-size: 12px;
+            font-weight: 650;
+            cursor: pointer;
+            transition: border-color 0.15s ease;
+        }
+
+        .action-button:hover:not(:disabled) {
+            border-color: var(--blue);
+        }
+
+        .action-button:focus-visible,
+        .dialog-button:focus-visible,
+        .dialog-close:focus-visible {
+            outline: 2px solid var(--blue);
+            outline-offset: 3px;
+        }
+
+        .action-button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .publication-dialog {
+            width: min(460px, calc(100% - 24px));
+            max-width: calc(100% - 24px);
+            padding: 0;
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            background: var(--surface);
+            color: #e5e7eb;
+            box-shadow: 0 25px 70px rgba(0, 0, 0, 0.45);
+        }
+
+        .publication-dialog::backdrop {
+            background: rgba(0, 0, 0, 0.72);
+            backdrop-filter: blur(3px);
+        }
+
+        .publication-form {
+            display: grid;
+            gap: 18px;
+            padding: 22px;
+        }
+
+        .dialog-heading {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .dialog-heading .eyebrow {
+            margin: 0 0 7px;
+        }
+
+        .dialog-heading h2 {
+            margin: 0;
+            font-size: 20px;
+        }
+
+        .dialog-close {
+            width: 34px;
+            height: 34px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: var(--surface-light);
+            color: #e5e7eb;
+            font-size: 22px;
+            cursor: pointer;
+        }
+
+        .dialog-field {
+            display: grid;
+            gap: 8px;
+        }
+
+        .dialog-field label {
+            color: var(--muted);
+            font-size: 13px;
+        }
+
+        .dialog-field input {
+            width: 100%;
+            min-height: 43px;
+            padding: 0 12px;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            outline: none;
+            background: #0b1020;
+            color: #e5e7eb;
+        }
+
+        .dialog-field input:focus {
+            border-color: var(--blue);
+        }
+
+        .dialog-actions {
+            display: flex;
+            justify-content: flex-end;
+            flex-wrap: wrap;
+            gap: 9px;
+        }
+
+        .dialog-button {
+            min-height: 38px;
+            padding: 8px 13px;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            background: var(--surface-light);
+            color: #e5e7eb;
+            font-weight: 650;
+            cursor: pointer;
+        }
+
+        .dialog-button.primary {
+            border-color: rgba(52, 211, 153, 0.4);
+            background: rgba(52, 211, 153, 0.12);
+            color: var(--green);
+        }
+
+        .dialog-button:disabled {
+            opacity: 0.5;
+            cursor: wait;
+        }
+
+        .dialog-error {
+            min-height: 18px;
+            margin: 0;
+            color: var(--red);
+            font-size: 12px;
+        }
+
+        .dashboard-feedback {
+            margin-bottom: 14px;
+            padding: 12px 14px;
+            border: 1px solid var(--border);
+            border-radius: 9px;
+            background: var(--surface);
+            color: var(--red);
+            font-size: 13px;
+            overflow-wrap: anywhere;
+        }
+
         .details {
             display: grid;
             gap: 8px;
@@ -557,6 +714,12 @@ function createDashboardHtml(report) {
             .progress-caption {
                 color: #4b5563;
             }
+
+            .publication-dialog,
+            .platform-actions,
+            .dashboard-feedback {
+                display: none !important;
+            }
         }
     </style>
 </head>
@@ -568,7 +731,9 @@ function createDashboardHtml(report) {
                 <span class="brand-mark">LV</span>
                 <span>Language Video Factory</span>
             </div>
-            <span class="local-label">LOCAL REPORT · OFFLINE READY</span>
+            <span class="local-label" id="dashboard-mode">
+                LOCAL REPORT · READ ONLY
+            </span>
         </header>
 
         <section class="hero">
@@ -631,6 +796,14 @@ function createDashboardHtml(report) {
                 </select>
             </div>
 
+            <div
+                 class="dashboard-feedback"
+                 id="dashboard-feedback"
+                 role="status"
+                 aria-live="polite"
+                 hidden
+            ></div>
+
             <div class="package-list" id="package-list"></div>
         </section>
 
@@ -645,10 +818,85 @@ function createDashboardHtml(report) {
 
         <footer class="footer">
             <div>Generated by PublishingPreflightService · Language Video Factory</div>
-            <div>This report is local and self-contained. No videos were uploaded and no publication statuses were changed.</div>
+            <div id="dashboard-mode-description">
+                 This report is local and self-contained. No videos were uploaded and no publication statuses were changed.
+            </div>
             <div>Use your browser's Print option to save this dashboard as PDF.</div>
         </footer>
     </main>
+
+    <dialog
+        class="publication-dialog"
+        id="publication-dialog"
+        aria-labelledby="publication-dialog-title"
+    >
+        <form class="publication-form" id="publication-form">
+            <div class="dialog-heading">
+                <div>
+                    <p class="eyebrow">Publication management</p>
+                    <h2 id="publication-dialog-title">
+                        Mark as published
+                    </h2>
+                </div>
+
+                <button
+                    type="button"
+                    class="dialog-close"
+                    id="publication-close"
+                    aria-label="Close dialog"
+                >
+                    ×
+                </button>
+            </div>
+
+            <div class="dialog-field">
+                <label for="publication-url">
+                    Published video URL
+                </label>
+                <input
+                    id="publication-url"
+                    type="url"
+                    placeholder="https://..."
+                    required
+                >
+            </div>
+
+            <div class="dialog-field">
+                <label for="publication-date">
+                    Publication date and time
+                </label>
+                <input
+                    id="publication-date"
+                    type="datetime-local"
+                    required
+                >
+            </div>
+
+            <p
+                class="dialog-error"
+                id="publication-error"
+                role="alert"
+            ></p>
+
+            <div class="dialog-actions">
+                <button
+                    type="button"
+                    class="dialog-button"
+                    id="publication-cancel"
+                >
+                    Cancel
+                </button>
+
+                <button
+                    type="submit"
+                    class="dialog-button primary"
+                    id="publication-save"
+                >
+                    Save publication
+                </button>
+            </div>
+        </form>
+    </dialog>
 
     <script id="dashboard-data" type="application/json">${serializedReport}</script>
 
@@ -662,6 +910,200 @@ function createDashboardHtml(report) {
 
             const $ = (selector) =>
                 document.querySelector(selector);
+
+            const dashboardConfig =
+                window.__PUBLISHING_DASHBOARD_CONFIG__ || {};
+
+            const managementEnabled =
+                dashboardConfig.enabled === true &&
+                typeof dashboardConfig.csrfToken === "string" &&
+                dashboardConfig.csrfToken.length > 0;
+
+            let selectedPublication = null;
+
+            function configureDashboardMode() {
+                if (managementEnabled) {
+                    $("#dashboard-mode").textContent =
+                        "LOCAL MANAGEMENT · ACTIVE";
+
+                    $("#dashboard-mode-description").textContent =
+                        "Publication statuses can be managed locally. " +
+                        "Changes are saved to publication-status.json. " +
+                        "No videos are uploaded.";
+                } else {
+                    $("#dashboard-mode").textContent =
+                        "LOCAL REPORT · READ ONLY";
+
+                    $("#dashboard-mode-description").textContent =
+                        "This report is local and self-contained. " +
+                        "No videos were uploaded and no publication " +
+                        "statuses were changed.";
+                }
+            }
+
+            function showDashboardFeedback(message) {
+                const feedback = $("#dashboard-feedback");
+
+                feedback.textContent = message;
+                feedback.hidden = false;
+            }
+
+            function getLocalDateTimeValue() {
+                const now = new Date(
+                    Date.now() - new Date().getTimezoneOffset() * 60000
+                );
+
+                return now.toISOString().slice(0, 16);
+            }
+
+            async function updatePublicationStatus(payload) {
+                if (!managementEnabled) {
+                    throw new Error(
+                        "Publication management is not enabled."
+                    );
+                }
+
+                const response = await fetch(
+                    "/api/publication-status",
+                    {
+                        method: "POST",
+                        credentials: "same-origin",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "X-CSRF-Token": dashboardConfig.csrfToken,
+                        },
+                        body: JSON.stringify(payload),
+                    }
+                );
+
+                const result = await response.json().catch(() => ({}));
+
+                if (!response.ok) {
+                    throw new Error(
+                        result.error ||
+                        result.message ||
+                        "Could not update publication status."
+                    );
+                }
+
+                return result;
+            }
+
+            function openPublicationDialog(word, platform) {
+                selectedPublication = {
+                    word,
+                    platform,
+                };
+
+                $("#publication-dialog-title").textContent =
+                    "Publish " + word + " · " + platform;
+
+                $("#publication-url").value = "";
+                $("#publication-date").value =
+                    getLocalDateTimeValue();
+
+                $("#publication-error").textContent = "";
+
+                $("#publication-dialog").showModal();
+                $("#publication-url").focus();
+            }
+
+            async function resetPublicationStatus(
+                word,
+                platform,
+                button
+            ) {
+                const confirmed = window.confirm(
+                    "Reset " + word + " on " + platform +
+                    " to pending? The saved URL and publication date " +
+                    "will be cleared."
+                );
+
+                if (!confirmed) {
+                    return;
+                }
+
+                button.disabled = true;
+
+                try {
+                    await updatePublicationStatus({
+                        word,
+                        platform,
+                        status: "pending",
+                        publishedAt: null,
+                        url: null,
+                    });
+
+                    window.location.reload();
+                } catch (error) {
+                    showDashboardFeedback(error.message);
+                    button.disabled = false;
+                }
+            }
+
+            function setupPublicationDialog() {
+                const dialog = $("#publication-dialog");
+                const form = $("#publication-form");
+                const saveButton = $("#publication-save");
+
+                $("#publication-close").addEventListener(
+                    "click",
+                    () => dialog.close()
+                );
+
+                $("#publication-cancel").addEventListener(
+                    "click",
+                    () => dialog.close()
+                );
+
+                dialog.addEventListener("close", () => {
+                    selectedPublication = null;
+                });
+
+                form.addEventListener("submit", async (event) => {
+                    event.preventDefault();
+
+                    if (!selectedPublication) {
+                        return;
+                    }
+
+                    const url = $("#publication-url").value.trim();
+                    const dateValue = $("#publication-date").value;
+                    const publishedAt = new Date(dateValue);
+
+                    if (
+                        !dateValue ||
+                        Number.isNaN(publishedAt.getTime())
+                    ) {
+                        $("#publication-error").textContent =
+                            "Enter a valid publication date and time.";
+
+                        return;
+                    }
+
+                    saveButton.disabled = true;
+                    saveButton.textContent = "Saving...";
+
+                    try {
+                        await updatePublicationStatus({
+                            word: selectedPublication.word,
+                            platform: selectedPublication.platform,
+                            status: "published",
+                            publishedAt: publishedAt.toISOString(),
+                            url,
+                        });
+
+                        dialog.close();
+                        window.location.reload();
+                    } catch (error) {
+                        $("#publication-error").textContent =
+                            error.message;
+
+                        saveButton.disabled = false;
+                        saveButton.textContent = "Save publication";
+                    }
+                });
+            }
 
             function node(tag, className = "", text = "") {
                 const element = document.createElement(tag);
@@ -841,7 +1283,7 @@ function createDashboardHtml(report) {
                 $("#history-status").textContent = historyLabel;
             }
 
-            function renderPlatforms(platforms) {
+            function renderPlatforms(platforms, word) {
                 const grid = node("div", "platform-grid");
 
                 const names = {
@@ -867,17 +1309,76 @@ function createDashboardHtml(report) {
 
                     if (platform.status === "published") {
                         const details = node("div", "details");
+
                         appendDetail(
                             details,
                             "Published at",
                             formatDate(platform.publishedAt)
                         );
+
                         appendDetail(
                             details,
                             "URL",
                             platform.url
                         );
+
                         card.append(details);
+                    }
+
+                    if (managementEnabled) {
+                        const actions = node("div", "platform-actions");
+
+                        if (
+                            platform.status === "pending" ||
+                            platform.status === "published"
+                        ) {
+                            const isPending =
+                                platform.status === "pending";
+
+                            const button = node(
+                                "button",
+                                "action-button",
+                                isPending
+                                    ? "Mark as published"
+                                    : "Reset to pending"
+                            );
+
+                            button.type = "button";
+
+                            if (isPending) {
+                                button.addEventListener("click", () => {
+                                    openPublicationDialog(
+                                        word,
+                                        platform.platform
+                                    );
+                                });
+                            } else {
+                                button.addEventListener("click", () => {
+                                    resetPublicationStatus(
+                                        word,
+                                        platform.platform,
+                                        button
+                                    );
+                                });
+                            }
+
+                            actions.append(button);
+                        } else {
+                            const button = node(
+                                "button",
+                                "action-button",
+                                "Status unavailable"
+                            );
+
+                            button.type = "button";
+                            button.disabled = true;
+                            button.title =
+                                "Resolve the publication status issue first.";
+
+                            actions.append(button);
+                        }
+
+                        card.append(actions);
                     }
 
                     grid.append(card);
@@ -959,7 +1460,7 @@ function createDashboardHtml(report) {
 
                 if (type === "eligible") {
                     card.append(
-                        renderPlatforms(entry.platforms)
+                        renderPlatforms(entry.platforms, entry.word)
                     );
 
                     const youtube = node("div", "details");
@@ -1144,6 +1645,12 @@ function createDashboardHtml(report) {
 
             $("#search").addEventListener("input", renderPackages);
             $("#filter").addEventListener("change", renderPackages);
+
+            configureDashboardMode();
+
+            if (managementEnabled) {
+                setupPublicationDialog();
+            }
 
             renderSummary();
             renderPackages();

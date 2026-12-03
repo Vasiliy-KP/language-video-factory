@@ -1,4 +1,3 @@
-
 import path from "node:path";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
@@ -6,6 +5,12 @@ import { fileURLToPath } from "node:url";
 import {
     PublishingDashboardService,
 } from "../services/PublishingDashboardService.js";
+
+import {
+    PublishingDashboardServer,
+} from "../services/PublishingDashboardServer.js";
+
+let activeDashboardServer = null;
 
 export function parseDashboardArguments(args) {
     if (!Array.isArray(args)) {
@@ -23,7 +28,9 @@ export function parseDashboardArguments(args) {
 
 export async function runPublishingDashboardCommand({
     args = process.argv.slice(2),
+    projectRoot = process.cwd(),
     dashboardService = PublishingDashboardService,
+    serverService = PublishingDashboardServer,
     logger = console,
 } = {}) {
     parseDashboardArguments(args);
@@ -31,7 +38,9 @@ export async function runPublishingDashboardCommand({
     logger.log("\n## Publishing Dashboard");
     logger.log("Generating the latest publishing report...");
 
-    const result = await dashboardService.generate();
+    const result = await dashboardService.generate({
+        projectRoot,
+    });
 
     const report = result.report;
 
@@ -42,19 +51,38 @@ export async function runPublishingDashboardCommand({
     logger.log(`Packages scanned: ${report.summary.packages.scanned}`);
     logger.log(`Ready for review: ${report.summary.packages.eligible}`);
     logger.log(`Excluded: ${report.summary.packages.excluded}`);
+
     logger.log(
         `Platform publications: ${report.summary.platforms.published} / ` +
         `${report.summary.platforms.total} published`
     );
+
     logger.log(
         `YouTube duplicates: ${report.summary.youtube.duplicates}`
     );
 
-    logger.log("\nOpen the dashboard in your browser:");
-    logger.log(result.outputPath);
+    activeDashboardServer = await serverService.start({
+        projectRoot,
+        dashboardPath: result.outputPath,
+    });
+
+    logger.log("\n🌐 Open the dashboard in your browser:");
+    logger.log(activeDashboardServer.url);
 
     logger.log(
-        "\nℹ️ The dashboard was generated locally. No videos were uploaded and no publication statuses were changed."
+        `\nStatic read-only HTML: ${result.outputPath}`
+    );
+
+    logger.log(
+        "\nℹ️ The dashboard is available on this computer only."
+    );
+
+    logger.log(
+        "Publication status changes are saved locally. No videos were uploaded."
+    );
+
+    logger.log(
+        "\nPress Ctrl+C to stop the local dashboard server."
     );
 
     return result;

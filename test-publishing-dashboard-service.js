@@ -199,7 +199,7 @@ async function runTests() {
             "Previous YouTube upload",
             "Preflight issues",
             "LOCAL REPORT",
-            "OFFLINE READY",
+            "READ ONLY",
         ]) {
             assert.ok(
                 html.includes(expected),
