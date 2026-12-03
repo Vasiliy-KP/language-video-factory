@@ -1,8 +1,10 @@
 # Language Video Factory
 
+[English](README.md) | [Українська](README.uk.md)
+
 Language Video Factory is a Node.js application for generating short-form educational videos for language learning. It reads vocabulary from an Excel workbook, prepares images and speech, renders videos, and builds platform-specific publishing packages for TikTok, Instagram Reels, and YouTube Shorts.
 
-The project also includes publishing-content validation, video/package readiness checks, a publishing queue, publication tracking, YouTube upload/history utilities, a preflight report, and a self-contained local HTML dashboard.
+The project also includes publishing-content validation, video/package readiness checks, a publishing queue, publication tracking, YouTube upload/history utilities, a preflight report, and a local HTML dashboard with publication management.
 
 ## Features
 
@@ -29,7 +31,8 @@ The project also includes publishing-content validation, video/package readiness
 - Excludes packages with blocking errors and keeps the reasons for exclusion in the queue report.
 - Tracks publication status independently for TikTok, Instagram, and YouTube Shorts.
 - Detects previously uploaded YouTube videos using SHA-256 file fingerprints.
-- Generates a preflight report and a standalone HTML dashboard for local review.
+- Generates a preflight report and a self-contained local HTML dashboard.
+- Allows publication statuses to be marked as `published` or reset to `pending` directly from the dashboard while its local server is running.
 
 ### YouTube integration
 
@@ -42,7 +45,7 @@ The project also includes publishing-content validation, video/package readiness
 - Checks YouTube video processing status without modifying video privacy or metadata.
 - Stores upload history, including the video ID, URL, privacy status, upload date, file size, and SHA-256 hash.
 
-> **Important:** A successful private YouTube upload is not the same as publishing the video. YouTube upload history and publication tracking are separate. The publication status should be changed to `published` only after the content is actually published on the relevant platform.
+> **Important:** A successful private YouTube upload is not the same as publishing the video. YouTube upload history and publication tracking are separate. Change the publication status to `published` only after the content is actually published on the relevant platform.
 >
 > TikTok and Instagram publishing packages are generated and validated by this project, but this workflow does not automatically publish videos to those platforms.
 
@@ -329,7 +332,7 @@ The default status is `pending`. A published status includes the publication dat
 output/publishing/publication-status.json
 ```
 
-### Mark a platform as published
+### Mark a platform as published from the CLI
 
 ```powershell
 npm run publication:update -- --word=Apple --platform=instagram --status=published --url=https://www.instagram.com/reel/EXAMPLE/
@@ -341,7 +344,7 @@ An optional publication date can be supplied:
 npm run publication:update -- --word=Apple --platform=instagram --status=published --url=https://www.instagram.com/reel/EXAMPLE/ --published-at=2026-11-27T16:00:00.000Z
 ```
 
-### Reset a platform to pending
+### Reset a platform to pending from the CLI
 
 ```powershell
 npm run publication:update -- --word=Apple --platform=instagram --status=pending
@@ -423,7 +426,7 @@ output/publishing/youtube-upload-history.json
 
 The history includes video identifiers, URLs, upload dates, privacy status, video paths, file sizes, and SHA-256 fingerprints. Identical files can be detected even if they have different filenames.
 
-## Publishing Preflight
+## Publishing preflight
 
 Run the preflight check before manually publishing content:
 
@@ -453,29 +456,53 @@ A duplicate affects the YouTube upload workflow. It does not by itself prevent t
 
 Preflight does not upload videos or change publication statuses. The queue and package readiness reports may be refreshed as part of the check.
 
-## Local HTML Publishing Dashboard
+## Local HTML publishing dashboard
 
-Generate the dashboard:
+Start the dashboard and its local management server:
 
 ```powershell
 npm run publishing:dashboard
 ```
 
-The command creates:
+The command:
+
+1. Rebuilds the publishing queue and generates the latest preflight report.
+2. Writes the standalone HTML report to `output/publishing/dashboard.html`.
+3. Starts a local HTTP server bound to `127.0.0.1` on an available port.
+4. Prints a URL similar to `http://127.0.0.1:50651` in the terminal.
+
+**Open the `http://127.0.0.1:<port>` URL printed by the command.** The port is selected when the server starts, so use the exact URL shown in your terminal. Keep that terminal window open while you use the management dashboard. Press `Ctrl+C` in that terminal to stop the server.
+
+### Manage publication statuses
+
+When opened through the running local server, the dashboard enables publication management:
+
+- **Mark as published** opens a form for the publication URL and date/time.
+- **Save publication** validates and saves the status, URL, and date.
+- **Reset to pending** asks for confirmation and clears the saved URL and date.
+- After a successful update, the dashboard report is regenerated and the browser reloads with the latest data.
+
+Changes are stored in:
 
 ```text
-output/publishing/dashboard.html
+output/publishing/publication-status.json
 ```
 
-Open it in the default browser from PowerShell:
+Only words and platforms present in the current eligible publishing queue can be updated through the dashboard. The server validates the requested word, platform, status, URL, and date before saving.
+
+### Read-only HTML file
+
+The generated `output/publishing/dashboard.html` is also a self-contained report. It can be opened directly, for example:
 
 ```powershell
 Start-Process .\output\publishing\dashboard.html
 ```
 
-The dashboard is a self-contained HTML file with embedded report data, CSS, and JavaScript. It does not require a web server, external libraries, a CDN, or an internet connection to view a generated report.
+When opened directly as a file, it is **read-only**. Publication-management controls are enabled only when the page is opened through the local server URL printed by `npm run publishing:dashboard`.
 
-It displays:
+### Dashboard contents
+
+The dashboard displays:
 
 - Overall package and publication statistics.
 - Publication progress across TikTok, Instagram, and YouTube Shorts.
@@ -483,10 +510,15 @@ It displays:
 - Eligible and excluded publishing packages.
 - Package errors and preflight issues.
 - Search by word/path and filters for attention, duplicates, excluded packages, published platforms, and pending platforms.
+- Publication controls for eligible packages when management mode is active.
 
-The dashboard is a static snapshot of the latest preflight run used during generation. Run `npm run publishing:dashboard` again to refresh the HTML report after changing packages or publication statuses.
+### Local server security and limitations
 
-The dashboard does not upload videos or modify publication tracking. The generated file is under `output/`, which is ignored by Git.
+- The server binds to `127.0.0.1`; it is intended for use on the local computer and is not exposed as a public service.
+- The management API checks the request origin and a session CSRF token. Cross-origin requests are not enabled.
+- The dashboard manages publication records only. It does not upload or publish videos to TikTok, Instagram, or YouTube.
+- A `published` status should be saved only after the video has actually been published on the corresponding platform.
+- The local server must remain running while using the interactive dashboard. Stop it with `Ctrl+C` when finished.
 
 ## npm scripts
 
@@ -506,8 +538,8 @@ The dashboard does not upload videos or modify publication tracking. The generat
 | Command | Description |
 |---|---|
 | `npm run publishing:preflight` | Run the publishing preflight checks. |
-| `npm run publishing:dashboard` | Generate the local HTML publishing dashboard. |
-| `npm run publication:update -- --word=... --platform=... --status=...` | Update a word's platform publication status. |
+| `npm run publishing:dashboard` | Generate the dashboard and start the local publication-management server. |
+| `npm run publication:update -- --word=... --platform=... --status=...` | Update a word's platform publication status from the CLI. |
 | `npm run publication:report` | Display publication progress and excluded packages. |
 
 ### YouTube commands
@@ -533,11 +565,18 @@ Equivalent command:
 npm run test:all
 ```
 
+To keep the full test output in a log file in PowerShell:
+
+```powershell
+New-Item -ItemType Directory -Force .\logs | Out-Null
+npm test *> .\logs\npm-test.log
+```
+
 Individual test scripts are grouped by area:
 
 - **Video and rendering:** `test:video-subtitles`, `test:video-template`, `test:video-render`, `test:flags`, `test:video-dynamic`, `test:video-service`, `test:responsive-layout`, `test:design-config`, `test:video-minimal`, `test:content-config`, `test:video-simple`, `test:video-quiz`, `test:quiz-timeline`, `test:quiz-audio`, `test:quiz-video`, `test:quiz-service`, `test:video-quality-check-service`.
 - **Data and pipeline:** `test:excel-reader`, `test:excel-reader-validation`, `test:word-validator`, `test:pipeline-design`, `test:pipeline-normal`, `test:pipeline-simple`, `test:pipeline-quiz`, `test:runtime-video-options`, `test:output-path-service`.
-- **Publishing:** `test:publishing-metadata`, `test:publishing-metadata-writer`, `test:publishing-content-validation-service`, `test:publishing-package-writer`, `test:publishing-readiness-service`, `test:publishing-queue-service`, `test:publishing-integration`, `test:publishing-preflight-service`, `test:publishing-preflight-cli`, `test:publishing-dashboard-service`, `test:publishing-dashboard-cli`.
+- **Publishing:** `test:publishing-metadata`, `test:publishing-metadata-writer`, `test:publishing-content-validation-service`, `test:publishing-package-writer`, `test:publishing-readiness-service`, `test:publishing-queue-service`, `test:publishing-integration`, `test:publishing-preflight-service`, `test:publishing-preflight-cli`, `test:publishing-dashboard-service`, `test:publishing-dashboard-cli`, `test:publishing-dashboard-server`.
 - **Publication tracking and reports:** `test:publication-tracking-service`, `test:publication-status-cli`, `test:publication-report-service`.
 - **YouTube:** `test:youtube-auth-service`, `test:youtube-upload-service`, `test:youtube-video-status-service`, `test:youtube-upload-history-service`, `test:youtube-history-cli`, `test:youtube-upload-cli`.
 
@@ -562,7 +601,8 @@ language-video-factory/
 ├── output/             # Generated media, packages, reports, and local history
 ├── package.json
 ├── requirements.txt
-└── README.md
+├── README.md           # Main English documentation
+└── README.uk.md        # Ukrainian translation
 ```
 
 ## Security and operational notes
@@ -574,6 +614,7 @@ language-video-factory/
 - `--force` only bypasses duplicate-upload protection; it does not remove the upload confirmation.
 - A private YouTube upload is not considered a published social post. Update publication tracking only after actual publication.
 - A `ready_for_review` result is an internal project check, not a guarantee of approval by TikTok, Instagram, or YouTube.
+- The interactive dashboard server is local-only and should be stopped with `Ctrl+C` when it is no longer needed.
 - Verify platform requirements and account-specific limits before manually publishing content.
 
 ## Development status
