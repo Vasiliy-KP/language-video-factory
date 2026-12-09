@@ -83,15 +83,34 @@ Clone the repository or open an existing local copy. Run all following commands 
 npm install
 ```
 
-### 3. Install Python dependencies
+### 3. Create and activate the Python virtual environment
+
+Create a project-local virtual environment:
 
 ```powershell
+py -m venv .venv
+```
+
+Activate it in PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+After activation, the PowerShell prompt should start with `(.venv)`. Keep the environment active when installing Python packages and running project commands that use Python or `edge-tts`.
+
+### 4. Install Python dependencies
+
+Run these commands while `.venv` is active:
+
+```powershell
+python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 ```
 
-The `requirements.txt` file pins `edge-tts==7.3.1`.
+The `requirements.txt` file pins `edge-tts==7.3.1`. Using `python -m pip` installs it into the active virtual environment.
 
-### 4. Verify FFmpeg
+### 5. Verify FFmpeg
 
 ```powershell
 ffmpeg -version
@@ -100,7 +119,7 @@ ffprobe -version
 
 Both commands should run without errors. If either command is not found, install FFmpeg and add its `bin` directory to the system `PATH`.
 
-### 5. Configure environment variables
+### 6. Configure environment variables
 
 Copy `.env.example` to `.env` if the local environment file does not already exist:
 
@@ -116,6 +135,12 @@ Configure the variables required by the services you intend to use. Image genera
 YouTube commands also require valid OAuth client credentials and a valid local OAuth token created through the project's YouTube authentication flow. Follow the configuration expected by `YouTubeAuthService` and `youtube:auth`.
 
 Never commit `.env`, API tokens, OAuth client secrets, or OAuth token files to Git. Keep local credentials private.
+
+The `.venv/` directory is local to this checkout and is ignored by Git. Whenever you open a new PowerShell window, activate it again before running commands that use Python or `edge-tts`:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
 
 ## Excel vocabulary workbook
 
