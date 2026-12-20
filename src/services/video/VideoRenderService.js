@@ -607,6 +607,8 @@ export class VideoRenderService {
 
     let currentInput = "bg4";
 
+    let stackedRowIndex = 0;
+
     timeline.forEach((segment, index) => {
       const language = languages.find((item) => item.code === segment.language);
 
@@ -622,6 +624,194 @@ export class VideoRenderService {
       const revealDelay = template.content.activeTranslation.revealDelay || 0;
 
       const contentStart = Math.min(revealDelay, segmentDuration);
+
+      /*
+       * STACKED TRANSLATIONS
+       *
+       * Each translation appears in its own row.
+       * Previously displayed rows remain visible.
+       */
+
+      if (template.translations.layout === "stacked") {
+        const rowIndex = stackedRowIndex++;
+
+        const cardY =
+          template.translations.card.y +
+          rowIndex *
+            (template.translations.card.height + template.translations.rowGap);
+
+        const cardBase = `stackedCardBase${index}`;
+        const cardBackground = `stackedCardBackground${index}`;
+        const cardWithFlag = `stackedCardWithFlag${index}`;
+        const cardWithLabel = `stackedCardWithLabel${index}`;
+        const cardWithText = `stackedCardWithText${index}`;
+        const animatedCard = `stackedAnimatedCard${index}`;
+        const nextInput = `stackedDynamicCard${index}`;
+
+        /*
+         * CARD CANVAS
+         */
+
+        filters.push(
+          `color=c=black@0.0:` +
+            `s=${template.translations.card.width}x${template.translations.card.height}:` +
+            `r=30,` +
+            `format=rgba` +
+            `[${cardBase}]`,
+        );
+
+        /*
+         * CARD BACKGROUND
+         */
+
+        filters.push(
+          `[${cardBase}]` +
+            `drawbox=` +
+            `x=0:` +
+            `y=0:` +
+            `w=${template.translations.card.width}:` +
+            `h=${template.translations.card.height}:` +
+            `color=${template.colors.activeCard}:` +
+            `t=fill` +
+            `[${cardBackground}]`,
+        );
+
+        let currentStackedCardInput = cardBackground;
+
+        /*
+         * FLAG
+         */
+
+        if (template.content.activeTranslation.showFlag) {
+          const flagName = `flag_${language.code}`;
+
+          const flagX =
+            template.translations.flag.x - template.translations.card.x;
+
+          const flagY = Math.round(
+            (template.translations.card.height -
+              template.translations.flag.size) /
+              2,
+          );
+
+          filters.push(
+            `[${currentStackedCardInput}][${flagName}]` +
+              `overlay=` +
+              `x=${flagX}:` +
+              `y=${flagY}` +
+              `[${cardWithFlag}]`,
+          );
+
+          currentStackedCardInput = cardWithFlag;
+        }
+
+        /*
+         * LANGUAGE LABEL
+         */
+
+        if (template.content.activeTranslation.showLanguageLabel) {
+          const labelX =
+            template.translations.labelX - template.translations.card.x;
+
+          const labelY = Math.round(
+            (template.translations.card.height -
+              template.translations.labelFontSize) /
+              2,
+          );
+
+          filters.push(
+            `[${currentStackedCardInput}]` +
+              this.drawText({
+                fontPath,
+                text: language.label,
+                fontSize: template.translations.labelFontSize,
+                fontColor: template.colors.secondary,
+                x: labelX,
+                y: labelY,
+              }) +
+              `[${cardWithLabel}]`,
+          );
+
+          currentStackedCardInput = cardWithLabel;
+        }
+
+        /*
+         * TRANSLATION TEXT
+         */
+
+        if (template.content.activeTranslation.showText) {
+          const textX = template.content.activeTranslation.showLanguageLabel
+            ? template.translations.textX - template.translations.card.x
+            : template.translations.labelX - template.translations.card.x;
+
+          const textY = Math.round(
+            (template.translations.card.height -
+              template.translations.textFontSize) /
+              2,
+          );
+
+          const textFilter =
+            this.drawText({
+              fontPath,
+              text: segment.text,
+              fontSize: template.translations.textFontSize,
+              fontColor: template.translations.textColor,
+              x: textX,
+              y: textY,
+            }) + `:enable='gte(t,${contentStart})'`;
+
+          filters.push(
+            `[${currentStackedCardInput}]` + textFilter + `[${cardWithText}]`,
+          );
+
+          currentStackedCardInput = cardWithText;
+        }
+
+        /*
+         * FADE IN
+         *
+         * There is intentionally no fade-out.
+         */
+
+        const fadeDuration = Math.min(
+          template.translations.animation.fadeDuration,
+          segmentDuration / 2,
+        );
+
+        filters.push(
+          `[${currentStackedCardInput}]` +
+            `fade=t=in:` +
+            `st=0:` +
+            `d=${fadeDuration}:` +
+            `alpha=1,` +
+            `setpts=PTS-STARTPTS+${start}/TB` +
+            `[${animatedCard}]`,
+        );
+
+        /*
+         * SLIDE IN AND KEEP VISIBLE
+         */
+
+        const slideDistance = template.translations.animation.slideDistance;
+
+        const slideSpeed = template.translations.animation.slideSpeed;
+
+        filters.push(
+          `[${currentInput}][${animatedCard}]` +
+            `overlay=` +
+            `x='${template.translations.card.x}+` +
+            `${slideDistance}*exp(-${slideSpeed}*(t-${start}))':` +
+            `y=${cardY}:` +
+            `eof_action=pass:` +
+            `eval=frame:` +
+            `enable='gte(t,${start})'` +
+            `[${nextInput}]`,
+        );
+
+        currentInput = nextInput;
+
+        return;
+      }
 
       const cardBase = `cardBase${index}`;
       const cardBackground = `cardBackground${index}`;
