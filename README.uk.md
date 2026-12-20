@@ -13,7 +13,9 @@ Language Video Factory — це застосунок на Node.js для ств�
 - Створює навчальні відео з перекладами та озвученням.
 - Підтримує шість мов: українську, англійську, польську, французьку, німецьку та іспанську.
 - Підтримує три профілі контенту: `default`, `simple` і `quiz`.
-- Підтримує два візуальні дизайни: `default` і `minimal`.
+- Підтримує три візуальні дизайни: `default`, `minimal` і `stacked`.
+- Дизайн `stacked` послідовно показує переклади в окремих рядках у міру початку їхнього озвучення та залишає попередні переклади на екрані до кінця відео.
+- Підтримує дизайн `stacked` із профілями контенту `default` і `simple`. Профіль `quiz` несумісний із `stacked`.
 - Генерує зображення через Cloudflare Workers AI.
 - Створює озвучення за допомогою Python-пакета `edge-tts`.
 - Дозволяє вибирати одне або декілька слів, а також фільтрувати їх за категорією чи рівнем CEFR.
@@ -236,7 +238,27 @@ npm start -- --word=Bicycle --content=quiz --design=minimal
 
 Підтримувані профілі контенту: `default`, `simple` і `quiz`.
 
-Підтримувані візуальні дизайни: `default` і `minimal`.
+Підтримувані візуальні дизайни: `default`, `minimal` і `stacked`.
+
+Дизайн `stacked` послідовно додає переклади окремими рядками. Кожен новий переклад з'являється на початку його озвучення та залишається на екрані до кінця відео. Попередні переклади залишаються видимими, коли додаються наступні.
+
+Дизайн `stacked` підтримує профілі контенту `default` і `simple`. Його не можна використовувати з профілем контенту `quiz`; валідатор параметрів запуску відхиляє таку комбінацію.
+
+### Генерація відео з дизайном stacked
+
+Генерація зі стандартним профілем контенту:
+
+```powershell
+npm start -- --word=Bicycle --design=stacked
+```
+
+Генерація зі спрощеним профілем контенту:
+
+```powershell
+npm start -- --word=Bicycle --content=simple --design=stacked
+```
+
+Щоб повторно створити наявне відео, додайте параметр `--force`.
 
 ### Попередній перегляд плану генерації
 
@@ -554,7 +576,6 @@ Start-Process .\output\publishing\dashboard.html
 | `npm start` | Запуск CLI для генерації відео. |
 | `npm run dev` | Запуск CLI у режимі спостереження Node.js. |
 | `npm run build` | Запуск `src/build.js`. |
-| `npm run generate` | Запуск `src/generate.js`. |
 | `npm run lint` | Запуск ESLint для проєкту. |
 | `npm run format` | Форматування файлів проєкту через Prettier. |
 
@@ -599,7 +620,7 @@ npm test *> .\logs\npm-test.log
 
 Окремі тестові скрипти згруповані за напрямами:
 
-- **Відео та рендеринг:** `test:video-subtitles`, `test:video-template`, `test:video-render`, `test:flags`, `test:video-dynamic`, `test:video-service`, `test:responsive-layout`, `test:design-config`, `test:video-minimal`, `test:content-config`, `test:video-simple`, `test:video-quiz`, `test:quiz-timeline`, `test:quiz-audio`, `test:quiz-video`, `test:quiz-service`, `test:video-quality-check-service`.
+- **Відео та рендеринг:** `test:video-subtitles`, `test:video-template`, `test:video-render`, `test:flags`, `test:video-dynamic`, `test:video-stacked`, `test:video-text-escaping`, `test:video-service`, `test:responsive-layout`, `test:design-config`, `test:video-minimal`, `test:content-config`, `test:video-simple`, `test:video-quiz`, `test:quiz-timeline`, `test:quiz-audio`, `test:quiz-video`, `test:quiz-service`, `test:video-quality-check-service`.
 - **Дані та пайплайн:** `test:excel-reader`, `test:excel-reader-validation`, `test:word-validator`, `test:pipeline-design`, `test:pipeline-normal`, `test:pipeline-simple`, `test:pipeline-quiz`, `test:runtime-video-options`, `test:output-path-service`.
 - **Публікації:** `test:publishing-metadata`, `test:publishing-metadata-writer`, `test:publishing-content-validation-service`, `test:publishing-package-writer`, `test:publishing-readiness-service`, `test:publishing-queue-service`, `test:publishing-integration`, `test:publishing-preflight-service`, `test:publishing-preflight-cli`, `test:publishing-dashboard-service`, `test:publishing-dashboard-cli`, `test:publishing-dashboard-server`.
 - **Облік публікацій і звіти:** `test:publication-tracking-service`, `test:publication-status-cli`, `test:publication-report-service`.

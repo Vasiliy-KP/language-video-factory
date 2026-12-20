@@ -13,7 +13,9 @@ The project also includes publishing-content validation, video/package readiness
 - Generates educational videos with translations and speech.
 - Supports six languages: Ukrainian, English, Polish, French, German, and Spanish.
 - Supports three content profiles: `default`, `simple`, and `quiz`.
-- Supports two visual designs: `default` and `minimal`.
+- Supports three visual designs: `default`, `minimal`, and `stacked`.
+- The `stacked` design reveals translations one by one in separate rows as their audio starts and keeps previously revealed translations visible until the end of the video.
+- Supports `stacked` with the `default` and `simple` content profiles. The `quiz` profile is not compatible with `stacked`.
 - Generates images through Cloudflare Workers AI.
 - Generates speech using the Python package `edge-tts`.
 - Supports selecting one or multiple words and filtering by category or CEFR level.
@@ -152,27 +154,27 @@ data/words.xlsx
 
 The first worksheet must contain the following headers. Header names are case-sensitive and must match these names:
 
-| Column | Purpose |
-|---|---|
-| `id` | Unique vocabulary record identifier |
-| `category` | Word category, for example `Transport` |
-| `uk` | Ukrainian translation |
-| `en` | English translation |
-| `pl` | Polish translation |
-| `fr` | French translation |
-| `de` | German translation |
-| `es` | Spanish translation |
+| Column        | Purpose                                |
+| ------------- | -------------------------------------- |
+| `id`          | Unique vocabulary record identifier    |
+| `category`    | Word category, for example `Transport` |
+| `uk`          | Ukrainian translation                  |
+| `en`          | English translation                    |
+| `pl`          | Polish translation                     |
+| `fr`          | French translation                     |
+| `de`          | German translation                     |
+| `es`          | Spanish translation                    |
 | `imagePrompt` | Description used to generate the image |
-| `level` | CEFR level, for example `A1` |
+| `level`       | CEFR level, for example `A1`           |
 
 All listed fields are required. The Excel reader validates missing, duplicate, empty, and unknown headers. Vocabulary validation checks required values, supported CEFR levels, IDs, and duplicate records.
 
 Example records:
 
-| id | category | uk | en | pl | fr | de | es | imagePrompt | level |
-|---:|---|---|---|---|---|---|---|---|---|
-| 1 | Transport | велосипед | Bicycle | Rower | Vélo | Fahrrad | Bicicleta | modern bicycle isolated on white background | A1 |
-| 2 | Food | яблуко | Apple | Jabłko | Pomme | Apfel | Manzana | red apple isolated on white background | A1 |
+|  id | category  | uk        | en      | pl     | fr    | de      | es        | imagePrompt                                 | level |
+| --: | --------- | --------- | ------- | ------ | ----- | ------- | --------- | ------------------------------------------- | ----- |
+|   1 | Transport | велосипед | Bicycle | Rower  | Vélo  | Fahrrad | Bicicleta | modern bicycle isolated on white background | A1    |
+|   2 | Food      | яблуко    | Apple   | Jabłko | Pomme | Apfel   | Manzana   | red apple isolated on white background      | A1    |
 
 ## Video generation
 
@@ -236,7 +238,27 @@ npm start -- --word=Bicycle --content=quiz --design=minimal
 
 Supported content profiles: `default`, `simple`, and `quiz`.
 
-Supported visual designs: `default` and `minimal`.
+Supported visual designs: `default`, `minimal`, and `stacked`.
+
+The `stacked` design displays translations cumulatively. Each translation appears in a separate row when its audio starts and remains visible until the end of the video. Previously displayed translations stay on screen as subsequent translations are added.
+
+The `stacked` design supports the `default` and `simple` content profiles. It cannot be used with the `quiz` content profile; the runtime options validator rejects this combination.
+
+### Generate a stacked video
+
+Generate a video using the default content profile:
+
+```powershell
+npm start -- --word=Bicycle --design=stacked
+```
+
+Generate a video using the simple content profile:
+
+```powershell
+npm start -- --word=Bicycle --content=simple --design=stacked
+```
+
+Add `--force` to regenerate an existing video.
 
 ### Preview the generation plan
 
@@ -471,11 +493,11 @@ The preflight process:
 
 Possible overall states:
 
-| Status | Meaning |
-|---|---|
-| `ready_for_review` | The current checks completed without blocking issues. Packages are ready for manual review. |
-| `needs_attention` | There are excluded packages, unknown publication states, duplicate YouTube uploads, or failed checks. |
-| `empty` | No publishing packages were found. |
+| Status             | Meaning                                                                                               |
+| ------------------ | ----------------------------------------------------------------------------------------------------- |
+| `ready_for_review` | The current checks completed without blocking issues. Packages are ready for manual review.           |
+| `needs_attention`  | There are excluded packages, unknown publication states, duplicate YouTube uploads, or failed checks. |
+| `empty`            | No publishing packages were found.                                                                    |
 
 A duplicate affects the YouTube upload workflow. It does not by itself prevent the same package from being published on TikTok or Instagram.
 
@@ -549,32 +571,31 @@ The dashboard displays:
 
 ### Main application commands
 
-| Command | Description |
-|---|---|
-| `npm start` | Run the video generation CLI. |
-| `npm run dev` | Run the CLI with Node.js watch mode. |
-| `npm run build` | Run `src/build.js`. |
-| `npm run generate` | Run `src/generate.js`. |
-| `npm run lint` | Run ESLint over the project. |
-| `npm run format` | Format project files with Prettier. |
+| Command            | Description                          |
+| ------------------ | ------------------------------------ |
+| `npm start`        | Run the video generation CLI.        |
+| `npm run dev`      | Run the CLI with Node.js watch mode. |
+| `npm run build`    | Run `src/build.js`.                  |
+| `npm run lint`     | Run ESLint over the project.         |
+| `npm run format`   | Format project files with Prettier.  |
 
 ### Publishing and reporting commands
 
-| Command | Description |
-|---|---|
-| `npm run publishing:preflight` | Run the publishing preflight checks. |
-| `npm run publishing:dashboard` | Generate the dashboard and start the local publication-management server. |
-| `npm run publication:update -- --word=... --platform=... --status=...` | Update a word's platform publication status from the CLI. |
-| `npm run publication:report` | Display publication progress and excluded packages. |
+| Command                                                                | Description                                                               |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `npm run publishing:preflight`                                         | Run the publishing preflight checks.                                      |
+| `npm run publishing:dashboard`                                         | Generate the dashboard and start the local publication-management server. |
+| `npm run publication:update -- --word=... --platform=... --status=...` | Update a word's platform publication status from the CLI.                 |
+| `npm run publication:report`                                           | Display publication progress and excluded packages.                       |
 
 ### YouTube commands
 
-| Command | Description |
-|---|---|
-| `npm run youtube:auth` | Run YouTube OAuth authentication. |
-| `npm run youtube:upload -- --word=...` | Upload a package video to YouTube after confirmation. |
-| `npm run youtube:status -- --video-id=...` | Check YouTube video processing status. |
-| `npm run youtube:history` | Display YouTube upload history. |
+| Command                                    | Description                                           |
+| ------------------------------------------ | ----------------------------------------------------- |
+| `npm run youtube:auth`                     | Run YouTube OAuth authentication.                     |
+| `npm run youtube:upload -- --word=...`     | Upload a package video to YouTube after confirmation. |
+| `npm run youtube:status -- --video-id=...` | Check YouTube video processing status.                |
+| `npm run youtube:history`                  | Display YouTube upload history.                       |
 
 ### Testing
 
@@ -599,7 +620,7 @@ npm test *> .\logs\npm-test.log
 
 Individual test scripts are grouped by area:
 
-- **Video and rendering:** `test:video-subtitles`, `test:video-template`, `test:video-render`, `test:flags`, `test:video-dynamic`, `test:video-service`, `test:responsive-layout`, `test:design-config`, `test:video-minimal`, `test:content-config`, `test:video-simple`, `test:video-quiz`, `test:quiz-timeline`, `test:quiz-audio`, `test:quiz-video`, `test:quiz-service`, `test:video-quality-check-service`.
+- **Video and rendering:** `test:video-subtitles`, `test:video-template`, `test:video-render`, `test:flags`, `test:video-dynamic`, `test:video-stacked`, `test:video-text-escaping`, `test:video-service`, `test:responsive-layout`, `test:design-config`, `test:video-minimal`, `test:content-config`, `test:video-simple`, `test:video-quiz`, `test:quiz-timeline`, `test:quiz-audio`, `test:quiz-video`, `test:quiz-service`, `test:video-quality-check-service`.
 - **Data and pipeline:** `test:excel-reader`, `test:excel-reader-validation`, `test:word-validator`, `test:pipeline-design`, `test:pipeline-normal`, `test:pipeline-simple`, `test:pipeline-quiz`, `test:runtime-video-options`, `test:output-path-service`.
 - **Publishing:** `test:publishing-metadata`, `test:publishing-metadata-writer`, `test:publishing-content-validation-service`, `test:publishing-package-writer`, `test:publishing-readiness-service`, `test:publishing-queue-service`, `test:publishing-integration`, `test:publishing-preflight-service`, `test:publishing-preflight-cli`, `test:publishing-dashboard-service`, `test:publishing-dashboard-cli`, `test:publishing-dashboard-server`.
 - **Publication tracking and reports:** `test:publication-tracking-service`, `test:publication-status-cli`, `test:publication-report-service`.
