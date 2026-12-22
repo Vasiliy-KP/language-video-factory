@@ -16,7 +16,7 @@ export class ProgressReporter {
             this.generated++;
         }
 
-        if (result === "skipped") {
+        if (result === "skipped" || result === "blocked") {
             this.skipped++;
         }
 

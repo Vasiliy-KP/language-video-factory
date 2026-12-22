@@ -57,6 +57,7 @@ export class Pipeline {
             "Images",
             imageTasks.length
         );
+        const imageResults = new Map();
 
         console.log("\n## Images");
 
@@ -76,8 +77,12 @@ export class Pipeline {
                 )
             );
 
-            for (const result of results) {
+            for (let index = 0; index < results.length; index++) {
+                const result = results[index];
+                const task = batch[index];
+
                 imageProgress.complete(result);
+                imageResults.set(task.word, result);
             }
         }
 
@@ -88,6 +93,9 @@ export class Pipeline {
         // =========================
 
         const audioTasks = [];
+        const audioResults = new Map(
+            words.map(word => [word, []])
+        );
 
         for (const word of words) {
             console.log(`Processing word: ${word.en}`);
@@ -133,8 +141,12 @@ export class Pipeline {
                 )
             );
 
-            for (const result of results) {
+            for (let index = 0; index < results.length; index++) {
+                const result = results[index];
+                const task = batch[index];
+
                 audioProgress.complete(result);
+                audioResults.get(task.word).push(result);
             }
         }
 
@@ -150,6 +162,7 @@ export class Pipeline {
             imagePath: OutputPathService.getImagePath(
                 word.en.toLowerCase()
             ),
+            imageResult: imageResults.get(word),
 
             audioPaths: languages.map(language =>
                 OutputPathService.getAudioPath(
@@ -157,6 +170,7 @@ export class Pipeline {
                     language.suffix
                 )
             ),
+            audioResults: audioResults.get(word) ?? [],
 
             outputPath: OutputPathService.getVideoPath(
                 word.en,
@@ -171,6 +185,7 @@ export class Pipeline {
         );
 
         console.log("\n## Videos");
+        const videoResults = new Map();
 
         for (
             let i = 0;
@@ -188,8 +203,12 @@ export class Pipeline {
                 )
             );
 
-            for (const result of results) {
+            for (let index = 0; index < results.length; index++) {
+                const result = results[index];
+                const task = batch[index];
+
                 videoProgress.complete(result);
+                videoResults.set(task.word, result);
             }
         }
 
@@ -209,6 +228,8 @@ export class Pipeline {
             checkFailed: 0,
             metadataFailed: 0,
             packageFailed: 0,
+            skipped: 0,
+            wordsSkipped: [],
             wordsNeedingFixes: [],
             wordsWithCheckFailures: [],
             platformErrors: {},
@@ -217,6 +238,29 @@ export class Pipeline {
         for (const word of words) {
             let metadata;
             let metadataPath;
+
+            const videoStatus = videoResults.get(word);
+            const videoPath = OutputPathService.getVideoPath(
+                word.en,
+                config.video.content,
+                config.video.design
+            );
+            const videoExists = await FileSystem.exists(videoPath);
+
+            if (
+                videoStatus === "failed" ||
+                videoStatus === "blocked" ||
+                !videoExists
+            ) {
+                publishingSummary.skipped++;
+                publishingSummary.wordsSkipped.push(word.en);
+
+                console.warn(
+                    `⏭ Publishing: ${word.en} — skipped because video is unavailable`
+                );
+
+                continue;
+            }
 
             // 1. Генеруємо та зберігаємо JSON з метаданими.
             try {
@@ -242,12 +286,6 @@ export class Pipeline {
 
             // 2. Створюємо готові текстові файли.
             try {
-
-                const videoPath = OutputPathService.getVideoPath(
-                    word.en,
-                    config.video.content,
-                    config.video.design
-                );
 
                 const result = await PublishingPackageWriter.save(
                     metadata,
@@ -349,6 +387,15 @@ export class Pipeline {
         console.log(
             `Package creation failed: ${publishingSummary.packageFailed}`
         );
+        console.log(
+            `Skipped (video unavailable): ${publishingSummary.skipped}`
+        );
+
+        if (publishingSummary.wordsSkipped.length > 0) {
+            console.log(
+                `Words skipped for publishing: ${publishingSummary.wordsSkipped.join(", ")}`
+            );
+        }
 
         if (publishingSummary.wordsNeedingFixes.length > 0) {
             console.log(
@@ -509,7 +556,9 @@ export class Pipeline {
     async processVideoTask({
         word,
         imagePath,
+        imageResult,
         audioPaths,
+        audioResults,
         outputPath,
     }) {
         const outputExists = await FileSystem.exists(outputPath);
@@ -521,6 +570,49 @@ export class Pipeline {
 
         if (outputExists && this.force) {
             console.log(`🔄 Video: ${word.en} — force regeneration`);
+        }
+
+        // Перевіряємо всі залежності до запуску FFmpeg або QuizVideoService.
+        // Для quiz звукові доріжки генеруються самим QuizVideoService.
+        const missingAssets = [];
+
+        if (
+            imageResult === "failed" ||
+            !(await FileSystem.exists(imagePath))
+        ) {
+            missingAssets.push("image");
+        }
+
+        if (config.video.content !== "quiz") {
+            if (
+                audioResults.length !== languages.length ||
+                audioResults.includes("failed")
+            ) {
+                missingAssets.push("audio generation");
+            }
+
+            const missingAudioFiles = [];
+
+            for (const audioPath of audioPaths) {
+                if (!(await FileSystem.exists(audioPath))) {
+                    missingAudioFiles.push(audioPath);
+                }
+            }
+
+            if (missingAudioFiles.length > 0) {
+                missingAssets.push(
+                    `audio files: ${missingAudioFiles.length} missing`
+                );
+            }
+        }
+
+        if (missingAssets.length > 0) {
+            console.warn(
+                `⏭ Video: ${word.en} — skipped; missing prerequisites: ` +
+                missingAssets.join(", ")
+            );
+
+            return "blocked";
         }
 
         for (
