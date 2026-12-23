@@ -2,6 +2,7 @@ import { ProgressReporter } from "../services/ProgressReporter.js";
 import { EdgeTTSService } from "../services/speech/EdgeTTSService.js";
 import { AudioService } from "../services/audio/AudioService.js";
 import { CloudflareImageService } from "../services/image/CloudflareImageService.js";
+import { ImagePromptService } from "../services/image/ImagePromptService.js";
 import { VideoService } from "../services/video/VideoService.js";
 import { QuizVideoService } from "../services/video/QuizVideoService.js";
 import { OutputPathService } from "../services/OutputPathService.js";
@@ -24,6 +25,7 @@ export class Pipeline {
         this.tts = new EdgeTTSService();
         this.audio = new AudioService();
         this.image = new CloudflareImageService();
+        this.imagePrompt = new ImagePromptService();
         this.video = new VideoService();
         this.quizVideoService = new QuizVideoService(
             languages,
@@ -443,6 +445,18 @@ export class Pipeline {
             return "skipped";
         }
 
+        let promptVariants;
+
+        try {
+            promptVariants = this.imagePrompt.buildVariants(word);
+        } catch (error) {
+            console.error(`❌ Image: ${word.en} — invalid image description`);
+            console.error(error.message);
+            return "failed";
+        }
+
+        let promptVariantIndex = 0;
+
         for (
             let attempt = 1;
             attempt <= this.maxRetries;
@@ -455,7 +469,7 @@ export class Pipeline {
                 );
 
                 await this.image.generate(
-                    word.imagePrompt,
+                    promptVariants[promptVariantIndex],
                     outputPath
                 );
 
@@ -472,6 +486,17 @@ export class Pipeline {
                 );
 
                 console.error(error.message);
+
+                if (
+                    this.imagePrompt.isModerationError(error) &&
+                    promptVariantIndex < promptVariants.length - 1
+                ) {
+                    promptVariantIndex++;
+                    console.warn(
+                        `🔄 Image: ${word.en} — moderation rejection; ` +
+                        `switching to prompt variant ${promptVariantIndex + 1}/${promptVariants.length}`
+                    );
+                }
 
                 if (attempt < this.maxRetries) {
                     await this.waitBeforeRetry(attempt);
