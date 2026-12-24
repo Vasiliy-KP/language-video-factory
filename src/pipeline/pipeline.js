@@ -94,65 +94,72 @@ export class Pipeline {
         // AUDIO TASKS
         // =========================
 
-        const audioTasks = [];
         const audioResults = new Map(
             words.map(word => [word, []])
         );
 
-        for (const word of words) {
-            console.log(`Processing word: ${word.en}`);
-
-            for (const language of languages) {
-                const text = word[language.field];
-
-                const outputPath =
-                    OutputPathService.getAudioPath(
-                        text,
-                        language.suffix
-                    );
-
-                audioTasks.push({
-                    word,
-                    language,
-                    text,
-                    outputPath
-                });
-            }
-        }
-
-        const audioProgress = new ProgressReporter(
-            "Audio",
-            audioTasks.length
-        );
-
         console.log("\n## Audio");
 
-        for (
-            let i = 0;
-            i < audioTasks.length;
-            i += this.concurrency
-        ) {
-            const batch = audioTasks.slice(
-                i,
-                i + this.concurrency
+        if (config.video.content === "quiz") {
+            console.log(
+                "⏭ Standard audio generation skipped — QuizVideoService creates quiz audio."
             );
+        } else {
+            const audioTasks = [];
 
-            const results = await Promise.all(
-                batch.map(task =>
-                    this.processTask(task)
-                )
-            );
+            for (const word of words) {
+                console.log(`Processing word: ${word.en}`);
 
-            for (let index = 0; index < results.length; index++) {
-                const result = results[index];
-                const task = batch[index];
+                for (const language of languages) {
+                    const text = word[language.field];
 
-                audioProgress.complete(result);
-                audioResults.get(task.word).push(result);
+                    const outputPath =
+                        OutputPathService.getAudioPath(
+                            text,
+                            language.suffix
+                        );
+
+                    audioTasks.push({
+                        word,
+                        language,
+                        text,
+                        outputPath
+                    });
+                }
             }
-        }
 
-        audioProgress.showSummary();
+            const audioProgress = new ProgressReporter(
+                "Audio",
+                audioTasks.length
+            );
+
+            for (
+                let i = 0;
+                i < audioTasks.length;
+                i += this.concurrency
+            ) {
+                const batch = audioTasks.slice(
+                    i,
+                    i + this.concurrency
+                );
+
+                const results = await Promise.all(
+                    batch.map(task =>
+                        this.processTask(task)
+                    )
+                );
+
+                for (let index = 0; index < results.length; index++) {
+                    const result = results[index];
+                    const task = batch[index];
+
+                    audioProgress.complete(result);
+                    audioResults.get(task.word).push(result);
+                }
+            }
+
+            audioProgress.showSummary();
+        }
 
         // =========================
         // VIDEO TASKS
