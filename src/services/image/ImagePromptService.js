@@ -21,6 +21,8 @@ const CATEGORY_PROFILES = new Map([
   ["circulatory system", "microscopic"],
 ]);
 
+// Specific semantic rules are used only when an exact category profile is absent.
+// General terms such as "medical" deliberately do not imply internal organs.
 const CATEGORY_RULES = [
   {
     pattern:
@@ -72,66 +74,82 @@ const CATEGORY_RULES = [
 
 const PROFILE_PROMPTS = {
   object: ({ subject, description }) =>
-    `Create a premium studio product photograph for an educational vocabulary image. Main subject: ${subject}. ${description} Show the complete object in a natural three-quarter view where practical, with realistic materials, crisp detail and accurate proportions. Use a clean pale warm-gray studio background, soft directional lighting and a subtle natural shadow.`,
+    `Create premium studio product photography for an educational vocabulary image. Main subject: ${subject}. ${description} Show the complete object in a natural three-quarter view where practical, with realistic materials, accurate proportions and crisp detail.`,
 
   food: ({ subject, description }) =>
-    `Create a premium editorial food photograph for an educational vocabulary image. Main subject: ${subject}. ${description} Make the food immediately recognizable, appetizing and true to its natural color and texture. Use a simple complementary surface, a softly lit uncluttered background and crisp photographic detail.`,
+    `Create premium editorial food photography for an educational vocabulary image. Main subject: ${subject}. ${description} Make the food immediately recognizable and true to its natural color and texture. Respect the exact form described; do not cut, slice, bite or open the item unless the description explicitly asks for it.`,
 
   animal: ({ subject, description }) =>
-    `Create a high-quality realistic nature photograph for an educational vocabulary image. Main subject: ${subject}. ${description} Show natural anatomy, believable proportions and recognizable features in a calm, context-appropriate setting. Use natural light, realistic texture, sharp focus and an uncluttered composition.`,
+    `Create a high-quality realistic nature photograph for an educational vocabulary image. Main subject: ${subject}. ${description} Show natural anatomy, believable proportions and recognizable features. Retain only a simple, quiet natural setting when it helps identify the subject.`,
 
   nature: ({ subject, description }) =>
-    `Create a high-quality realistic nature photograph for an educational vocabulary image. Main subject: ${subject}. ${description} Preserve natural shapes, colors and fine environmental details. Use balanced natural lighting, a clear focal point and a simple context-appropriate setting.`,
+    `Create a high-quality realistic nature photograph for an educational vocabulary image. Main subject: ${subject}. ${description} Preserve natural shapes, accurate colors and fine environmental detail. Keep the defining subject clearly recognizable.`,
 
   portrait: ({ subject, description }) =>
-    `Create a premium realistic educational portrait photograph. Main subject: ${subject}. ${description} Use natural human proportions, a calm neutral presentation, simple everyday clothing where relevant, soft studio lighting and a clean pale warm-gray background.`,
+    `Create a premium realistic educational portrait photograph. Main subject: ${subject}. ${description} Use natural human proportions, a calm neutral presentation and simple everyday clothing where relevant.`,
 
   bodyDetail: ({ subject, description }) =>
-    `Create a respectful, realistic educational close-up photograph. Main subject: ${subject}. ${description} Keep the feature in its natural position and include enough nearby context to make it immediately recognizable. Use natural proportions, realistic texture, soft studio lighting and a simple neutral background.`,
+    `Create a respectful, realistic educational close-up photograph. Main subject: ${subject}. ${description} Keep the feature in its natural position and include enough nearby context to make it immediately recognizable.`,
 
   clothedBody: ({ subject, description }) =>
-    `Create a respectful educational photograph of an adult person wearing simple opaque everyday clothing. Main subject: ${subject}. ${description} Frame the relevant area clearly while preserving natural body proportions and useful surrounding context. Use a neutral studio setting, soft directional light and realistic photographic detail.`,
+    `Create a respectful educational photograph of an adult person wearing simple opaque everyday clothing. Main subject: ${subject}. ${description} Frame the relevant area clearly while preserving natural body proportions and useful surrounding context.`,
 
   macro: ({ subject, description }) =>
-    `Create a premium macro photograph for an educational vocabulary image. Main subject: ${subject}. ${description} Reveal fine natural surface detail and realistic texture with crisp focus on the defining feature. Use soft directional studio lighting, natural colors and a clean neutral background.`,
+    `Create a premium macro photograph for an educational vocabulary image. Main subject: ${subject}. ${description} Reveal fine natural surface detail and realistic texture with crisp focus on the defining feature.`,
 
   organ: ({ subject, description }) =>
-    `Create a clean, non-graphic educational 3D anatomical visualization. Main subject: ${subject}. ${description} Show one clearly recognizable structure in a three-quarter view with accurate overall form, natural scientific colors and fine surface detail. Isolate the subject against a pale warm-gray background with soft studio lighting.`,
+    `Create a clean, non-graphic educational 3D anatomical visualization. Main subject: ${subject}. ${description} Show one clearly recognizable structure in a three-quarter view with accurate overall form, natural scientific colors and fine surface detail.`,
 
   anatomy: ({ subject, description }) =>
-    `Create a premium educational 3D anatomical model. Main subject: ${subject}. ${description} Show the complete structure with accurate proportions and clearly defined shape and texture. Use realistic natural materials, a pale warm-gray background and soft studio lighting.`,
+    `Create a premium educational 3D anatomical model. Main subject: ${subject}. ${description} Show the complete structure with accurate proportions and clearly defined shape and texture.`,
 
   microscopic: ({ subject, description }) =>
-    `Create a scientific educational microscopic visualization. Main subject: ${subject}. ${description} Show recognizable microscopic forms with realistic scientific colors, clear detail and a sense of depth. Use a clean, visually calm composition suitable for a general-audience learning flashcard.`,
+    `Create a scientific educational microscopic visualization. Main subject: ${subject}. ${description} Show recognizable microscopic forms with realistic scientific colors, clear detail and a sense of depth.`,
 
   space: ({ subject, description }) =>
-    `Create a scientifically informed, realistic space visualization for an educational vocabulary image. Main subject: ${subject}. ${description} Use accurate recognizable forms, deep natural space colors, controlled light and a clear focal point.`,
+    `Create a scientifically informed, realistic space visualization for an educational vocabulary image. Main subject: ${subject}. ${description} Use accurate recognizable forms, deep natural space colors and a clear focal point.`,
 
   action: ({ subject, description }) =>
-    `Create a realistic educational lifestyle photograph. Main subject: ${subject}. ${description} Show the activity naturally and clearly, with believable human proportions and a simple context-appropriate setting. Use natural light, crisp details and an uncluttered composition.`,
+    `Create a realistic educational lifestyle photograph. Main subject: ${subject}. ${description} Show the activity naturally and clearly, with believable human proportions and only the context needed to understand the action.`,
 
   general: ({ subject, description }) =>
-    `Create a premium realistic educational image. Main subject: ${subject}. ${description} Choose the clearest, most natural visual representation for this subject. Use realistic shapes and materials, a simple context-appropriate background, balanced soft lighting and a clear focal point.`,
+    `Create a premium realistic educational image. Main subject: ${subject}. ${description} Choose the clearest, most natural visual representation for this subject, with realistic shapes, materials and a clear focal point.`,
 };
+
+// Shared visual identity. Context-specific environments are retained only when
+// they are essential (for example, a habitat, landscape, sport or outer space).
+const SHARED_STYLE_PROMPT =
+  " Use a consistent Language Video Factory visual style: Square 1:1 composition; one main subject centered and visually dominant, filling about 80–88% of the frame where practical while keeping all defining features visible; a clean pale warm-gray or warm off-white background and a simple matching surface where appropriate; soft diffused directional studio lighting, balanced exposure, realistic fine detail, accurate natural colors and a subtle grounding shadow where appropriate. If the subject needs a recognizable environment, keep it simple, quiet and secondary to the main subject. No text, labels, arrows, numbers, logos, watermarks, borders or collage.";
 
 const MINIMAL_PROFILE_HINTS = {
   object: "Show one complete recognizable object.",
-  food: "Show one recognizable food item.",
-  animal: "Show one recognizable animal.",
+  food: "Show one recognizable food item in its natural, clearly identifiable form.",
+  animal: "Show one recognizable animal with natural proportions.",
   nature: "Show one recognizable natural subject.",
   portrait: "Show one adult person in a neutral pose.",
   bodyDetail:
     "Show one recognizable body feature in its natural, non-graphic context.",
   clothedBody: "Show one adult person wearing plain opaque everyday clothing.",
-  macro: "Show one natural surface texture.",
+  macro: "Show one natural surface texture in a close-up.",
   organ: "Show one non-graphic educational model of an internal structure.",
   anatomy:
     "Show one complete anatomical structure as a neutral educational model.",
   microscopic: "Show a few recognizable microscopic forms.",
-  space: "Show one recognizable astronomical subject.",
+  space: "Show one recognizable astronomical subject in space.",
   action: "Show one clearly recognizable everyday activity.",
   general: "Show one clear and recognizable subject.",
 };
+
+const MINIMAL_WORD_HINTS = new Map([
+  [
+    "apple",
+    "Show one whole, intact apple with its skin and stem visible; do not cut, slice, bite or open it.",
+  ],
+  [
+    "toe",
+    "Use a natural top-down photograph of a human foot with all five toes clearly visible and fully in frame. Keep the toes naturally aligned and distinct, with one toe slightly more prominent through focus and perspective.",
+  ],
+]);
 
 function normalizeText(value, fieldName, maxLength) {
   if (typeof value !== "string" || !value.trim()) {
@@ -203,30 +221,29 @@ export class ImagePromptService {
             MAX_DESCRIPTION_LENGTH,
           );
 
+    const visualType = this.resolveVisualType(word);
+
     let prompt;
 
     if (variant === "primary") {
-      const visualType = this.resolveVisualType(word);
-      const createProfilePrompt = PROFILE_PROMPTS[visualType];
-      prompt = createProfilePrompt({ subject, description });
-      prompt +=
-        " Square 1:1 composition. Keep one clear focal subject centered and large, filling about 80–88% of the frame where appropriate. Use crisp realistic detail, balanced lighting and natural colors. No text, labels, arrows, numbers, logos, watermarks, borders or collage.";
+      const createProfilePrompt =
+        PROFILE_PROMPTS[visualType] ?? PROFILE_PROMPTS.general;
+      prompt =
+        createProfilePrompt({ subject, description }) + SHARED_STYLE_PROMPT;
     } else if (variant === "fallback") {
       prompt =
         `Create a clear, realistic educational image of ${subject}. ` +
-        `${description} Use the most natural and easily recognizable presentation for the subject, one central focal point, a simple neutral background, realistic detail and soft balanced lighting. Square 1:1 composition. No text or graphic overlays.`;
+        `${description} Use the most natural and easily recognizable presentation for the subject, one central focal point and realistic detail.` +
+        SHARED_STYLE_PROMPT;
     } else if (variant === "minimal") {
-      const visualType = this.resolveVisualType(word);
       const visualHint =
         MINIMAL_PROFILE_HINTS[visualType] ?? MINIMAL_PROFILE_HINTS.general;
+      const wordHint = MINIMAL_WORD_HINTS.get(subject.toLowerCase());
 
       prompt =
-        `Realistic educational reference image of ${subject}. ` +
-        `${visualHint} ` +
-        `Square 1:1 composition, one centered focal subject, ` +
-        `simple neutral background, natural appearance, ` +
-        `balanced soft lighting and clear sharp detail. ` +
-        `No text, labels, arrows, logos, watermarks or collage.`;
+        `Create a realistic educational reference image of ${subject}. ` +
+        `${wordHint ?? visualHint}` +
+        SHARED_STYLE_PROMPT;
     } else {
       throw new TypeError(`Unsupported image prompt variant "${variant}".`);
     }
